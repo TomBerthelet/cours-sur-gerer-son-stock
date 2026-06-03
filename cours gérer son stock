@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La Gestion de Stock — Bouclier Anti-Faillite</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,300;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a38;
+    --accent: #e8ff45;
+    --accent2: #ff6b35;
+    --accent3: #4ade80;
+    --text: #f0f0f8;
+    --muted: #7070a0;
+    --danger: #ff4466;
+    --info: #60a5fa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 80px 60px;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -200px; right: -200px;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(232,255,69,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -100px; left: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(255,107,53,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 32px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.2s;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 7vw, 100px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -3px;
+    max-width: 900px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards 0.4s;
+  }
+
+  .hero h1 span { color: var(--accent); }
+
+  .hero-sub {
+    margin-top: 40px;
+    max-width: 600px;
+    color: var(--muted);
+    font-size: 16px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards 0.6s;
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 60px;
+    margin-top: 80px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards 0.8s;
+  }
+
+  .hero-stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 48px;
+    font-weight: 800;
+    color: var(--accent);
+    display: block;
+  }
+
+  .hero-stat-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* NAV */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 60px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  nav a:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* SECTIONS */
+  section {
+    padding: 100px 60px;
+    border-bottom: 1px solid var(--border);
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .section-full {
+    max-width: 100%;
+    padding-left: 60px;
+    padding-right: 60px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 4vw, 56px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    margin-bottom: 48px;
+  }
+
+  h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 20px;
+  }
+
+  p { color: var(--muted); margin-bottom: 16px; max-width: 720px; }
+  p strong { color: var(--text); }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 36px;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: var(--accent); }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 40px;
+  }
+
+  .card-accent { border-left: 3px solid var(--accent); }
+  .card-danger { border-left: 3px solid var(--danger); }
+  .card-green { border-left: 3px solid var(--accent3); }
+  .card-info { border-left: 3px solid var(--info); }
+
+  /* QUOTE */
+  .quote {
+    border-left: 3px solid var(--accent);
+    padding: 24px 32px;
+    margin: 40px 0;
+    background: var(--surface);
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-style: italic;
+    color: var(--text);
+  }
+
+  .quote cite {
+    display: block;
+    margin-top: 12px;
+    font-family: 'DM Mono', monospace;
+    font-style: normal;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* MATH DEMO */
+  .math-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 40px;
+    margin: 40px 0;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .math-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .math-row:last-child { border-bottom: none; }
+
+  .math-label {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 1px;
+    min-width: 160px;
+    text-transform: uppercase;
+  }
+
+  .math-val {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .math-val.accent { color: var(--accent); font-size: 28px; }
+  .math-val.danger { color: var(--danger); }
+  .math-val.green { color: var(--accent3); }
+  .math-val.info { color: var(--info); }
+
+  .math-note {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  /* COMPARISON */
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 40px 0;
+  }
+
+  .compare-bad {
+    background: rgba(255,68,102,0.06);
+    border: 1px solid rgba(255,68,102,0.3);
+    border-radius: 4px;
+    padding: 32px;
+  }
+
+  .compare-good {
+    background: rgba(74,222,128,0.06);
+    border: 1px solid rgba(74,222,128,0.3);
+    border-radius: 4px;
+    padding: 32px;
+  }
+
+  .compare-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .compare-bad .compare-title { color: var(--danger); }
+  .compare-good .compare-title { color: var(--accent3); }
+
+  /* FLOW DIAGRAM */
+  .flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 40px 0;
+    overflow-x: auto;
+    padding-bottom: 16px;
+  }
+
+  .flow-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px 28px;
+    text-align: center;
+    min-width: 160px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .flow-step.active {
+    border-color: var(--accent);
+    background: rgba(232,255,69,0.05);
+  }
+
+  .flow-step.danger-step {
+    border-color: var(--danger);
+    background: rgba(255,68,102,0.05);
+  }
+
+  .flow-icon { font-size: 28px; margin-bottom: 10px; }
+  .flow-label {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .flow-arrow {
+    color: var(--muted);
+    font-size: 24px;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+
+  /* STOCK CHART SVG */
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 40px;
+    margin: 40px 0;
+    overflow: hidden;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 32px;
+    color: var(--text);
+  }
+
+  /* TABLE */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 32px 0;
+    font-size: 14px;
+  }
+
+  th {
+    text-align: left;
+    padding: 14px 20px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 2px solid var(--border);
+    font-weight: 400;
+  }
+
+  td {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  td strong { color: var(--text); }
+
+  tr:hover td { background: var(--surface2); }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 2px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .badge-accent { background: rgba(232,255,69,0.15); color: var(--accent); }
+  .badge-danger { background: rgba(255,68,102,0.15); color: var(--danger); }
+  .badge-green { background: rgba(74,222,128,0.15); color: var(--accent3); }
+  .badge-info { background: rgba(96,165,250,0.15); color: var(--info); }
+
+  /* FORMULA BOX */
+  .formula {
+    background: var(--surface2);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 28px 36px;
+    margin: 24px 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    color: var(--accent);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+
+  /* CHECKLIST */
+  .checklist { margin: 24px 0; }
+  .checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    list-style: none;
+  }
+
+  .check-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 2px;
+    background: rgba(232,255,69,0.15);
+    border: 1px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .check-text { color: var(--muted); }
+  .check-text strong { color: var(--text); }
+
+  /* GAUGE */
+  .gauge-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin: 14px 0;
+  }
+
+  .gauge-label {
+    min-width: 180px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .gauge-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+  }
+
+  .gauge-val {
+    min-width: 48px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* PILLAR BLOCKS */
+  .pillars {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 2px;
+    margin: 40px 0;
+  }
+
+  .pillar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 40px 28px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s;
+    cursor: default;
+  }
+
+  .pillar:hover {
+    background: var(--surface2);
+  }
+
+  .pillar-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 80px;
+    font-weight: 800;
+    color: rgba(232,255,69,0.06);
+    position: absolute;
+    top: -10px;
+    right: 10px;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .pillar-icon { font-size: 28px; margin-bottom: 16px; }
+
+  .pillar-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+
+  .pillar-desc { font-size: 12px; color: var(--muted); }
+
+  /* INTERACTIVE CALC */
+  .calc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 48px;
+    margin: 40px 0;
+  }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 32px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .input-group input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    padding: 14px 18px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .input-group input:focus { border-color: var(--accent); }
+
+  .calc-result {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  .result-item label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .result-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+  }
+
+  .result-val.positive { color: var(--accent3); }
+  .result-val.negative { color: var(--danger); }
+  .result-val.neutral { color: var(--accent); }
+
+  .alert-box {
+    margin-top: 20px;
+    padding: 16px 20px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .alert-good { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--accent3); }
+  .alert-warn { background: rgba(255,107,53,0.1); border: 1px solid rgba(255,107,53,0.3); color: var(--accent2); }
+  .alert-bad  { background: rgba(255,68,102,0.1); border: 1px solid rgba(255,68,102,0.3); color: var(--danger); }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 80px 60px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  footer strong { color: var(--accent); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .fade-in.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 768px) {
+    .hero, nav, section { padding-left: 24px; padding-right: 24px; }
+    .compare { grid-template-columns: 1fr; }
+    .calc-grid { grid-template-columns: 1fr; }
+    .calc-result { grid-template-columns: 1fr; }
+    .hero-stats { gap: 32px; flex-wrap: wrap; }
+    .flow { gap: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <span class="hero-tag">Guide Fondateur · Gestion de Stock · E-Commerce</span>
+  <h1>La Gestion de Stock<br>est un <span>Bouclier</span><br>Anti-Faillite</h1>
+  <p class="hero-sub">Si tu sais gérer tes stocks, tu ne peux pas tomber. Ce guide couvre tout ce qu'un e-commerçant doit maîtriser — de la variation de stock à la prévision, du cashflow aux retours.</p>
+  <div class="hero-stats">
+    <div>
+      <span class="hero-stat-num">90%</span>
+      <span class="hero-stat-label">Marge brute cible</span>
+    </div>
+    <div>
+      <span class="hero-stat-num">70%</span>
+      <span class="hero-stat-label">Marge brute minimum recommandée</span>
+    </div>
+    <div>
+      <span class="hero-stat-num">4</span>
+      <span class="hero-stat-label">Blocs fondamentaux du stock</span>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#marge">Marge & Variation</a>
+  <a href="#calcul">Calculateur</a>
+  <a href="#prevision">Prévision</a>
+  <a href="#flow">Flux de stock</a>
+  <a href="#cash">Cash & Délais</a>
+  <a href="#piliers">Les Piliers</a>
+  <a href="#erreurs">Erreurs fatales</a>
+</nav>
+
+<!-- SECTION 1: POURQUOI -->
+<section id="intro" class="fade-in">
+  <span class="section-label">01 — Pourquoi c'est vital</span>
+  <h2>Le Stock,<br>c'est ton Business</h2>
+  <p>La gestion de stocks implique <strong>des délais de production, de la négociation, une maîtrise de ta marge, et un impact énorme sur ton cashflow</strong>. C'est le poste de coût le plus important de ta boîte.</p>
+
+  <div class="quote">
+    "Gérer son stock, c'est gérer sa boîte. Si tu sais le gérer, tu peux pas tomber."
+    <cite>— COO, Brand Système</cite>
+  </div>
+
+  <div class="card-grid">
+    <div class="card card-accent fade-in">
+      <div class="flow-icon">📦</div>
+      <h3>Stocké</h3>
+      <p>Ton stock occupe de l'espace physique — un coût permanent qu'il faut anticiper dans ta marge.</p>
+    </div>
+    <div class="card card-info fade-in">
+      <div class="flow-icon">🚢</div>
+      <h3>Transporté</h3>
+      <p>Acheminé de l'usine vers ton entrepôt, puis vers le client. Chaque étape a un coût et un délai.</p>
+    </div>
+    <div class="card card-danger fade-in">
+      <div class="flow-icon">💸</div>
+      <h3>Financé</h3>
+      <p>Avant de vendre, il faut commander et payer. Ton cashflow est directement lié à tes stocks.</p>
+    </div>
+    <div class="card card-green fade-in">
+      <div class="flow-icon">📊</div>
+      <h3>Piloté</h3>
+      <p>Un stock mal piloté = marge faussée, ruptures, sur-stocks, et dans le pire cas, faillite.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2: MARGE -->
+<section id="marge" class="fade-in">
+  <span class="section-label">02 — La Marge & la Variation de Stock</span>
+  <h2>L'Erreur que tout<br>le monde fait</h2>
+  <p>La majorité des e-commerçants calculent leur marge au jour le jour en faisant : <strong>Ventes - Achats = Marge</strong>. C'est faux. Voici pourquoi.</p>
+
+  <div class="compare">
+    <div class="compare-bad">
+      <div class="compare-title">❌ La mauvaise méthode</div>
+      <p>Tu achètes 1 000 pièces à 1 €. Tu en vends 150 à 10 €.</p>
+      <div class="math-block" style="padding:20px;margin:16px 0;">
+        <div class="math-row">
+          <span class="math-label">Ventes</span>
+          <span class="math-val">150 × 10 € = 1 500 €</span>
+        </div>
+        <div class="math-row">
+          <span class="math-label">Achats comptés</span>
+          <span class="math-val danger">1 000 × 1 € = 1 000 €</span>
+        </div>
+        <div class="math-row">
+          <span class="math-label">Marge calculée</span>
+          <span class="math-val danger">500 € = 33 %</span>
+        </div>
+      </div>
+      <p style="color:#ff4466;font-size:13px;">⚠ Tu as subi la charge de 850 pièces que tu n'as pas vendues. Ta marge est faussée.</p>
+    </div>
+    <div class="compare-good">
+      <div class="compare-title">✅ La bonne méthode</div>
+      <p>Tu neutralises les charges non correspondantes à la période grâce à la <strong>variation de stock</strong>.</p>
+      <div class="math-block" style="padding:20px;margin:16px 0;">
+        <div class="math-row">
+          <span class="math-label">Ventes</span>
+          <span class="math-val">1 500 €</span>
+        </div>
+        <div class="math-row">
+          <span class="math-label">Achats imputés</span>
+          <span class="math-val">1 000 €</span>
+        </div>
+        <div class="math-row">
+          <span class="math-label">+ Variation de stock</span>
+          <span class="math-val green">+ 850 €</span>
+        </div>
+        <div class="math-row">
+          <span class="math-label">Marge réelle</span>
+          <span class="math-val green">1 350 € = 90 %</span>
+        </div>
+      </div>
+      <p style="color:#4ade80;font-size:13px;">✓ La marge reflète la réalité : j'achète 1 €, je vends 10 €.</p>
+    </div>
+  </div>
+
+  <div class="chart-wrap fade-in">
+    <div class="chart-title">Visualisation — Variation de Stock</div>
+    <svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+      <!-- Grid lines -->
+      <line x1="80" y1="30" x2="780" y2="30" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="90" x2="780" y2="90" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="150" x2="780" y2="150" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="210" x2="780" y2="210" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="270" x2="780" y2="270" stroke="#2a2a38" stroke-width="1"/>
+
+      <!-- Y labels -->
+      <text x="70" y="34" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">1000</text>
+      <text x="70" y="94" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">800</text>
+      <text x="70" y="154" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">600</text>
+      <text x="70" y="214" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">400</text>
+      <text x="70" y="274" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">0</text>
+
+      <!-- Stock bar: 1000 units purchased (full width) -->
+      <rect x="120" y="30" width="200" height="240" fill="rgba(96,165,250,0.15)" stroke="#60a5fa" stroke-width="1" rx="2"/>
+      <text x="220" y="160" text-anchor="middle" fill="#60a5fa" font-size="13" font-family="Syne" font-weight="700">1 000 achetées</text>
+      <text x="220" y="178" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="DM Mono">à 1 €</text>
+
+      <!-- Sold: 150 units -->
+      <rect x="380" y="222" width="200" height="48" fill="rgba(232,255,69,0.15)" stroke="#e8ff45" stroke-width="1" rx="2"/>
+      <text x="480" y="252" text-anchor="middle" fill="#e8ff45" font-size="13" font-family="Syne" font-weight="700">150 vendues</text>
+      <text x="480" y="267" text-anchor="middle" fill="#e8ff45" font-size="11" font-family="DM Mono">→ 1 500 € CA</text>
+
+      <!-- Variation stock: 850 -->
+      <rect x="380" y="54" width="200" height="168" fill="rgba(74,222,128,0.12)" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="6,3" rx="2"/>
+      <text x="480" y="140" text-anchor="middle" fill="#4ade80" font-size="13" font-family="Syne" font-weight="700">850 en stock</text>
+      <text x="480" y="158" text-anchor="middle" fill="#4ade80" font-size="11" font-family="DM Mono">Variation: +850 €</text>
+
+      <!-- Arrow -->
+      <line x1="320" y1="150" x2="376" y2="150" stroke="#7070a0" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <polygon points="376,146 384,150 376,154" fill="#7070a0"/>
+
+      <!-- Labels bottom -->
+      <text x="220" y="290" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono" letter-spacing="1">ACHAT INITIAL</text>
+      <text x="480" y="290" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono" letter-spacing="1">RÉPARTITION RÉELLE</text>
+
+      <!-- Axes -->
+      <line x1="80" y1="270" x2="780" y2="270" stroke="#4a4a60" stroke-width="1.5"/>
+      <line x1="80" y1="30" x2="80" y2="270" stroke="#4a4a60" stroke-width="1.5"/>
+
+      <!-- Legend -->
+      <rect x="600" y="40" width="12" height="12" fill="rgba(96,165,250,0.5)" rx="1"/>
+      <text x="618" y="51" fill="#7070a0" font-size="11" font-family="DM Mono">Stock acheté</text>
+      <rect x="600" y="62" width="12" height="12" fill="rgba(74,222,128,0.3)" rx="1"/>
+      <text x="618" y="73" fill="#7070a0" font-size="11" font-family="DM Mono">Variation stock</text>
+      <rect x="600" y="84" width="12" height="12" fill="rgba(232,255,69,0.3)" rx="1"/>
+      <text x="618" y="95" fill="#7070a0" font-size="11" font-family="DM Mono">Vendues</text>
+    </svg>
+  </div>
+
+  <div class="formula">
+    MARGE BRUTE RÉELLE = CA − Achats + Variation de Stock
+  </div>
+
+  <div class="math-block fade-in">
+    <h3 style="margin-bottom:24px;font-size:16px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">La Règle d'Or</h3>
+    <div class="math-row">
+      <span class="math-label">Principe</span>
+      <span class="math-val" style="font-size:15px;line-height:1.5;">On ne subit pas la charge de ce qu'on n'a pas vendu</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Stock initial</span>
+      <span class="math-val">0</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Stock final</span>
+      <span class="math-val info">850 × 1 € = 850 €</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Variation de stock</span>
+      <span class="math-val green">+ 850 €</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Taux de marge réel</span>
+      <span class="math-val accent">90 %</span>
+    </div>
+  </div>
+
+  <p><strong>Attention :</strong> Cash et comptabilité sont deux choses différentes. Que tu aies payé ou non ton fournisseur, ça ne change pas la marge comptable. La marge reflète la réalité économique, pas le mouvement bancaire.</p>
+</section>
+
+<!-- SECTION 3: CALCULATEUR INTERACTIF -->
+<section id="calcul" class="fade-in">
+  <span class="section-label">03 — Outil Pratique</span>
+  <h2>Calculateur de<br>Marge Réelle</h2>
+  <p>Entre tes chiffres pour visualiser ta marge brute réelle avec prise en compte de la variation de stock.</p>
+
+  <div class="calc fade-in">
+    <div class="calc-grid">
+      <div class="input-group">
+        <label>Prix d'achat (€/pièce)</label>
+        <input type="number" id="prixAchat" value="1" min="0" step="0.01">
+      </div>
+      <div class="input-group">
+        <label>Prix de vente (€/pièce)</label>
+        <input type="number" id="prixVente" value="10" min="0" step="0.01">
+      </div>
+      <div class="input-group">
+        <label>Quantité achetée</label>
+        <input type="number" id="qteAchat" value="1000" min="0">
+      </div>
+      <div class="input-group">
+        <label>Quantité vendue</label>
+        <input type="number" id="qteVente" value="150" min="0">
+      </div>
+    </div>
+
+    <div class="calc-result" id="calcResult">
+      <div class="result-item">
+        <label>Chiffre d'affaires</label>
+        <div class="result-val neutral" id="res-ca">—</div>
+      </div>
+      <div class="result-item">
+        <label>Variation de stock</label>
+        <div class="result-val positive" id="res-var">—</div>
+      </div>
+      <div class="result-item">
+        <label>Taux de marge réel</label>
+        <div class="result-val positive" id="res-taux">—</div>
+      </div>
+    </div>
+    <div id="calc-alert"></div>
+  </div>
+</section>
+
+<!-- SECTION 4: PREVISION -->
+<section id="prevision" class="fade-in">
+  <span class="section-label">04 — Prévoir les Sorties</span>
+  <h2>Anticiper le "OUT"<br>— Ce qui sort</h2>
+  <p>Pour savoir combien commander, tu dois d'abord savoir combien tu vas vendre. Ça nécessite un <strong>Business Plan</strong> et une analyse de ta saisonnalité.</p>
+
+  <div class="flow" style="margin:40px 0;">
+    <div class="flow-step active">
+      <div class="flow-icon">📅</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Saisonnalité</div>
+      <div class="flow-label">Quand vends-tu le plus ?</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active">
+      <div class="flow-icon">📈</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Sales Futurs</div>
+      <div class="flow-label">Prévision de ventes</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active">
+      <div class="flow-icon">🧾</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Ticket Moyen</div>
+      <div class="flow-label">€ par commande</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step active">
+      <div class="flow-icon">📦</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">Items/Ordre</div>
+      <div class="flow-label">Pièces par commande</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step" style="border-color:var(--accent);background:rgba(232,255,69,0.08);">
+      <div class="flow-icon">🎯</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;color:var(--accent);">Qté Sortante</div>
+      <div class="flow-label">Ce qui doit être disponible</div>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <div class="card card-info fade-in">
+      <div class="flow-icon">📊</div>
+      <h3>Saisonnalité</h3>
+      <p>Un t-shirt se vend mieux en juin. Un pull en novembre. Ta prévision doit coller à ces cycles pour éviter ruptures et sur-stocks.</p>
+    </div>
+    <div class="card card-accent fade-in">
+      <div class="flow-icon">🎁</div>
+      <h3>Opérations Marketing</h3>
+      <p>Black Friday, soldes, lancement de collection… chaque campagne perturbe le ticket moyen. <strong>Anticipe toujours ces pics.</strong></p>
+    </div>
+    <div class="card card-green fade-in">
+      <div class="flow-icon">📦</div>
+      <h3>Effets Bundles</h3>
+      <p>Lancer un pack bundle modifie le nombre d'items par commande. Si tu l'as lancé il y a 3 semaines, ton historique N-1 est faux.</p>
+    </div>
+    <div class="card card-danger fade-in">
+      <div class="flow-icon">📉</div>
+      <h3>Mix Produit</h3>
+      <p>Si tu commences à vendre plus d'articles avec une marge plus basse, ta marge globale baisse. Surveille ton mix en permanence.</p>
+    </div>
+  </div>
+
+  <div class="quote" style="margin-top:40px;">
+    "Un business plan, c'est pas du génie — c'est de l'hypothèse coordonnée. Le plus dur, ce ne sont pas les calculs, c'est les hypothèses."
+    <cite>— COO, Brand Système</cite>
+  </div>
+
+  <div class="chart-wrap fade-in">
+    <div class="chart-title">Exemple — Modélisation des Sorties par Semaine (1 SKU)</div>
+    <svg viewBox="0 0 800 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+      <!-- Grid -->
+      <line x1="80" y1="30" x2="760" y2="30" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="80" x2="760" y2="80" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="130" x2="760" y2="130" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="180" x2="760" y2="180" stroke="#2a2a38" stroke-width="1"/>
+      <line x1="80" y1="230" x2="760" y2="230" stroke="#2a2a38" stroke-width="1"/>
+
+      <!-- Y labels -->
+      <text x="70" y="34" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">200</text>
+      <text x="70" y="84" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">150</text>
+      <text x="70" y="134" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">100</text>
+      <text x="70" y="184" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">50</text>
+      <text x="70" y="234" text-anchor="end" fill="#7070a0" font-size="11" font-family="DM Mono">0</text>
+
+      <!-- Stock curve (decreasing) -->
+      <polyline points="100,30 210,55 320,90 430,148 510,185 560,180 640,185 720,230" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linejoin="round"/>
+
+      <!-- Reorder point line -->
+      <line x1="80" y1="180" x2="760" y2="180" stroke="#ff6b35" stroke-width="1.5" stroke-dasharray="8,4"/>
+      <text x="765" y="184" fill="#ff6b35" font-size="11" font-family="DM Mono">Seuil commande</text>
+
+      <!-- New stock arrival -->
+      <line x1="560" y1="30" x2="560" y2="230" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="6,3"/>
+      <text x="562" y="22" fill="#4ade80" font-size="11" font-family="DM Mono">Livraison</text>
+      <!-- After delivery -->
+      <polyline points="560,180 640,185 720,160" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-dasharray="6,3" stroke-linejoin="round"/>
+
+      <!-- Week labels -->
+      <text x="100" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S1</text>
+      <text x="210" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S2</text>
+      <text x="320" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S3</text>
+      <text x="430" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S4</text>
+      <text x="540" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S5</text>
+      <text x="640" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S6</text>
+      <text x="720" y="250" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">S7</text>
+
+      <!-- Legend -->
+      <line x1="120" y1="265" x2="150" y2="265" stroke="#60a5fa" stroke-width="2"/>
+      <text x="156" y="269" fill="#7070a0" font-size="11" font-family="DM Mono">Niveau de stock</text>
+      <line x1="300" y1="265" x2="330" y2="265" stroke="#4ade80" stroke-width="2" stroke-dasharray="5,3"/>
+      <text x="336" y="269" fill="#7070a0" font-size="11" font-family="DM Mono">Après livraison</text>
+      <line x1="480" y1="265" x2="510" y2="265" stroke="#ff6b35" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <text x="516" y="269" fill="#7070a0" font-size="11" font-family="DM Mono">Seuil de réappro</text>
+
+      <!-- Axes -->
+      <line x1="80" y1="230" x2="760" y2="230" stroke="#4a4a60" stroke-width="1.5"/>
+      <line x1="80" y1="30" x2="80" y2="230" stroke="#4a4a60" stroke-width="1.5"/>
+    </svg>
+  </div>
+</section>
+
+<!-- SECTION 5: FLOW STOCK -->
+<section id="flow" class="fade-in">
+  <span class="section-label">05 — Les 4 Blocs du Stock</span>
+  <h2>Stock de Départ,<br>IN, OUT, Stock Final</h2>
+  <p>Chaque bloc oblige à maîtriser des chiffres précis. Voici comment ils s'articulent.</p>
+
+  <div class="chart-wrap fade-in">
+    <div class="chart-title">Le Cycle Complet d'un Stock</div>
+    <svg viewBox="0 0 800 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+      <!-- Box 1: Stock Départ -->
+      <rect x="30" y="60" width="160" height="100" rx="4" fill="rgba(96,165,250,0.1)" stroke="#60a5fa" stroke-width="1.5"/>
+      <text x="110" y="103" text-anchor="middle" fill="#60a5fa" font-size="22" font-family="Syne" font-weight="800">📦</text>
+      <text x="110" y="128" text-anchor="middle" fill="#60a5fa" font-size="14" font-family="Syne" font-weight="700">Stock Départ</text>
+      <text x="110" y="148" text-anchor="middle" fill="#7070a0" font-size="11" font-family="DM Mono">Inventaire initial</text>
+
+      <!-- Arrow IN -->
+      <line x1="190" y1="110" x2="240" y2="110" stroke="#4ade80" stroke-width="2"/>
+      <polygon points="240,106 250,110 240,114" fill="#4ade80"/>
+
+      <!-- Box 2: IN -->
+      <rect x="250" y="60" width="140" height="100" rx="4" fill="rgba(74,222,128,0.1)" stroke="#4ade80" stroke-width="1.5"/>
+      <text x="320" y="103" text-anchor="middle" fill="#4ade80" font-size="22">📥</text>
+      <text x="320" y="128" text-anchor="middle" fill="#4ade80" font-size="14" font-family="Syne" font-weight="700">IN</text>
+      <text x="320" y="148" text-anchor="middle" fill="#7070a0" font-size="11" font-family="DM Mono">Réceptions</text>
+
+      <!-- Arrow -->
+      <line x1="390" y1="110" x2="420" y2="110" stroke="#7070a0" stroke-width="2"/>
+      <polygon points="420,106 430,110 420,114" fill="#7070a0"/>
+
+      <!-- Stock dispo -->
+      <rect x="430" y="80" width="80" height="60" rx="4" fill="rgba(232,255,69,0.06)" stroke="#e8ff45" stroke-width="1" stroke-dasharray="5,3"/>
+      <text x="470" y="115" text-anchor="middle" fill="#e8ff45" font-size="12" font-family="Syne" font-weight="700">Dispo</text>
+
+      <!-- Arrow OUT -->
+      <line x1="510" y1="110" x2="540" y2="110" stroke="#ff6b35" stroke-width="2"/>
+      <polygon points="540,106 550,110 540,114" fill="#ff6b35"/>
+
+      <!-- Box 3: OUT -->
+      <rect x="550" y="60" width="140" height="100" rx="4" fill="rgba(255,107,53,0.1)" stroke="#ff6b35" stroke-width="1.5"/>
+      <text x="620" y="103" text-anchor="middle" fill="#ff6b35" font-size="22">📤</text>
+      <text x="620" y="128" text-anchor="middle" fill="#ff6b35" font-size="14" font-family="Syne" font-weight="700">OUT</text>
+      <text x="620" y="148" text-anchor="middle" fill="#7070a0" font-size="11" font-family="DM Mono">Ventes + Retours</text>
+
+      <!-- Arrow result -->
+      <line x1="690" y1="110" x2="730" y2="110" stroke="#7070a0" stroke-width="2"/>
+      <polygon points="730,106 740,110 730,114" fill="#7070a0"/>
+
+      <!-- Stock Final -->
+      <rect x="740" y="60" width="50" height="100" rx="4" fill="rgba(96,165,250,0.1)" stroke="#60a5fa" stroke-width="1"/>
+      <text x="765" y="115" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="Syne" font-weight="700">Final</text>
+
+      <!-- Equation below -->
+      <text x="400" y="200" text-anchor="middle" fill="#7070a0" font-size="12" font-family="DM Mono">Stock Final = Stock Départ + IN − OUT</text>
+    </svg>
+  </div>
+
+  <table class="fade-in">
+    <thead>
+      <tr>
+        <th>Bloc</th>
+        <th>Ce qu'il faut maîtriser</th>
+        <th>Risque si mal géré</th>
+        <th>Priorité</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Stock Départ</strong></td>
+        <td>Inventaire précis, cohérence avec le bilan</td>
+        <td>Marge faussée dès le départ</td>
+        <td><span class="badge badge-accent">Critique</span></td>
+      </tr>
+      <tr>
+        <td><strong>IN (Réceptions)</strong></td>
+        <td>Délais fournisseur, conformité commandes, factures</td>
+        <td>Rupture de stock, paiement surprise</td>
+        <td><span class="badge badge-accent">Critique</span></td>
+      </tr>
+      <tr>
+        <td><strong>OUT (Ventes)</strong></td>
+        <td>Prévisions, saisonnalité, ticket moyen, items/ordre</td>
+        <td>Sur-stock ou rupture</td>
+        <td><span class="badge badge-accent">Critique</span></td>
+      </tr>
+      <tr>
+        <td><strong>Retours</strong></td>
+        <td>Taux de retour, processus de remise en stock</td>
+        <td>Stock perdu, marge dégradée</td>
+        <td><span class="badge badge-info">Important</span></td>
+      </tr>
+      <tr>
+        <td><strong>Rotation</strong></td>
+        <td>Combien de temps reste un article en stock ?</td>
+        <td>Capital immobilisé, obsolescence</td>
+        <td><span class="badge badge-info">Important</span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SECTION 6: CASH -->
+<section id="cash" class="fade-in">
+  <span class="section-label">06 — Cash & Délais de Production</span>
+  <h2>Le Cash,<br>c'est le Nerf</h2>
+  <p>Commander du stock implique de débourser du cash <strong>avant de vendre</strong>. Si tu anticipes mal tes Payment Terms et tes délais de production, tu peux te retrouver à court.</p>
+
+  <div class="chart-wrap fade-in">
+    <div class="chart-title">Timeline — Du Sourcing à la Vente</div>
+    <svg viewBox="0 0 800 180" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+      <!-- Timeline axis -->
+      <line x1="40" y1="90" x2="770" y2="90" stroke="#4a4a60" stroke-width="2"/>
+
+      <!-- Steps data: x, label, color, y-offset, icon -->
+      <!-- 1. Commande -->
+      <circle cx="80" cy="90" r="8" fill="#60a5fa"/>
+      <line x1="80" y1="82" x2="80" y2="30" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="80" y="22" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="Syne" font-weight="700">Commande</text>
+      <text x="80" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J0</text>
+
+      <!-- 2. Acompte (30%) -->
+      <circle cx="200" cy="90" r="8" fill="#ff4466"/>
+      <line x1="200" y1="98" x2="200" y2="150" stroke="#ff4466" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="200" y="163" text-anchor="middle" fill="#ff4466" font-size="11" font-family="Syne" font-weight="700">Acompte</text>
+      <text x="200" y="175" text-anchor="middle" fill="#ff4466" font-size="10" font-family="DM Mono">30% cash out</text>
+      <text x="200" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J+5</text>
+
+      <!-- 3. Production -->
+      <circle cx="370" cy="90" r="8" fill="#ff6b35"/>
+      <line x1="370" y1="82" x2="370" y2="30" stroke="#ff6b35" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="370" y="22" text-anchor="middle" fill="#ff6b35" font-size="11" font-family="Syne" font-weight="700">Production</text>
+      <text x="370" y="12" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">30–60 jours</text>
+      <text x="370" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J+30</text>
+
+      <!-- 4. Solde -->
+      <circle cx="510" cy="90" r="8" fill="#ff4466"/>
+      <line x1="510" y1="98" x2="510" y2="150" stroke="#ff4466" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="510" y="163" text-anchor="middle" fill="#ff4466" font-size="11" font-family="Syne" font-weight="700">Solde</text>
+      <text x="510" y="175" text-anchor="middle" fill="#ff4466" font-size="10" font-family="DM Mono">70% cash out</text>
+      <text x="510" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J+60</text>
+
+      <!-- 5. Transport -->
+      <circle cx="620" cy="90" r="8" fill="#e8ff45"/>
+      <line x1="620" y1="82" x2="620" y2="30" stroke="#e8ff45" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="620" y="22" text-anchor="middle" fill="#e8ff45" font-size="11" font-family="Syne" font-weight="700">Transport</text>
+      <text x="620" y="12" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">3–6 sem.</text>
+      <text x="620" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J+75</text>
+
+      <!-- 6. Vente -->
+      <circle cx="740" cy="90" r="10" fill="#4ade80"/>
+      <line x1="740" y1="98" x2="740" y2="150" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="4,2"/>
+      <text x="740" y="163" text-anchor="middle" fill="#4ade80" font-size="11" font-family="Syne" font-weight="700">1ère Vente</text>
+      <text x="740" y="175" text-anchor="middle" fill="#4ade80" font-size="10" font-family="DM Mono">Cash IN 🎉</text>
+      <text x="740" y="112" text-anchor="middle" fill="#7070a0" font-size="10" font-family="DM Mono">J+90+</text>
+
+      <!-- Arrow -->
+      <polygon points="763,87 772,90 763,93" fill="#4a4a60"/>
+    </svg>
+  </div>
+
+  <div class="card-grid fade-in">
+    <div class="card card-danger">
+      <div class="flow-icon">⏰</div>
+      <h3>Délai de Production</h3>
+      <p>Ton fournisseur a besoin de 30 à 90 jours pour produire. <strong>Si tu passes ta commande trop tard, tu auras une rupture.</strong> C'est ton problème, pas le sien.</p>
+    </div>
+    <div class="card card-accent">
+      <div class="flow-icon">💳</div>
+      <h3>Payment Terms</h3>
+      <p>Souvent 30 % à la commande, 70 % avant livraison. <strong>Tu dois avoir le cash disponible au bon moment.</strong> Si tu gères avec ton compte bancaire, tu es mort.</p>
+    </div>
+    <div class="card card-green">
+      <div class="flow-icon">📋</div>
+      <h3>Budget de Trésorerie</h3>
+      <p>Modélise mois par mois tes entrées et sorties d'argent. <strong>Anticiper le cash, c'est ne jamais être surpris</strong> par une facture oubliée ou un délai rallongé.</p>
+    </div>
+    <div class="card card-info">
+      <div class="flow-icon">📦</div>
+      <h3>Rotation de Stock</h3>
+      <p>Combien de temps reste un article dans ton entrepôt ? Moins il tourne, plus tu immobilises du capital. <strong>Optimise ton cycle de réappro.</strong></p>
+    </div>
+  </div>
+
+  <div class="quote">
+    "Si tu gères ton business avec ton compte bancaire, tu es mort. Tu es mort tout de suite."
+    <cite>— COO, Brand Système</cite>
+  </div>
+</section>
+
+<!-- SECTION 7: PILIERS -->
+<section id="piliers" class="fade-in">
+  <span class="section-label">07 — Les Piliers Fondamentaux</span>
+  <h2>Maîtriser son Stock<br>= Maîtriser sa Boîte</h2>
+  <p>Gérer ses stocks correctement revient à maîtriser toute la chaîne de son business.</p>
+
+  <div class="pillars fade-in">
+    <div class="pillar">
+      <div class="pillar-num">1</div>
+      <div class="pillar-icon">📊</div>
+      <div class="pillar-title">Marge Réelle</div>
+      <div class="pillar-desc">Connaître sa vraie marge avec la variation de stock, par produit, par SKU.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">2</div>
+      <div class="pillar-icon">🔮</div>
+      <div class="pillar-title">Prévisions</div>
+      <div class="pillar-desc">BP conservateur, saisonnalité, opérations marketing intégrées.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">3</div>
+      <div class="pillar-icon">⏱</div>
+      <div class="pillar-title">Délais Production</div>
+      <div class="pillar-desc">Connaître les lead times fournisseurs pour commander au bon moment.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">4</div>
+      <div class="pillar-icon">💰</div>
+      <div class="pillar-title">Cash & Budget</div>
+      <div class="pillar-desc">Budget de tréso, payment terms, financement des commandes.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">5</div>
+      <div class="pillar-icon">🔄</div>
+      <div class="pillar-title">Rotation</div>
+      <div class="pillar-desc">Optimiser combien de temps le stock reste dans l'entrepôt.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">6</div>
+      <div class="pillar-icon">↩️</div>
+      <div class="pillar-title">Retours</div>
+      <div class="pillar-desc">Process de remise en stock, taux de retour par référence.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">7</div>
+      <div class="pillar-icon">🌍</div>
+      <div class="pillar-title">Multi-Entrepôts</div>
+      <div class="pillar-desc">Amazon, DTC, warehouse locale — chaque canal a sa logique.</div>
+    </div>
+    <div class="pillar">
+      <div class="pillar-num">8</div>
+      <div class="pillar-icon">📉</div>
+      <div class="pillar-title">Anti-Rupture</div>
+      <div class="pillar-desc">Seuils de réappro, stock de sécurité, alertes automatisées.</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap fade-in" style="margin-top:40px;">
+    <div class="chart-title">Niveau de Complexité — Ce qu'implique chaque pilier</div>
+    <div style="margin-top:24px;">
+      <div class="gauge-row">
+        <span class="gauge-label">Marge & Compta</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:85%;background:var(--accent);"></div></div>
+        <span class="gauge-val">Critique</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Prévisions Ventes</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:80%;background:var(--accent);"></div></div>
+        <span class="gauge-val">Élevé</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Délais Production</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:65%;background:var(--info);"></div></div>
+        <span class="gauge-val">Moyen</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Cash & Tréso</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:90%;background:var(--accent);"></div></div>
+        <span class="gauge-val">Critique</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Rotation de Stock</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:55%;background:var(--info);"></div></div>
+        <span class="gauge-val">Moyen</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Gestion Retours</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:50%;background:var(--accent3);"></div></div>
+        <span class="gauge-val">Modéré</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-label">Multi-Canaux / Amazon</span>
+        <div class="gauge-bar"><div class="gauge-fill" style="width:95%;background:var(--danger);"></div></div>
+        <span class="gauge-val">Expert</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 8: ERREURS -->
+<section id="erreurs" class="fade-in">
+  <span class="section-label">08 — Erreurs Fatales</span>
+  <h2>Ce qui fait<br>tomber les boîtes</h2>
+
+  <table class="fade-in">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Erreur</th>
+        <th>Conséquence</th>
+        <th>Solution</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>01</strong></td>
+        <td><strong>Gérer avec le compte bancaire</strong></td>
+        <td>Surprises de trésorerie, mauvaise vision de la marge</td>
+        <td><span class="badge badge-green">Budget de tréso mensuel</span></td>
+      </tr>
+      <tr>
+        <td><strong>02</strong></td>
+        <td><strong>Oublier la variation de stock</strong></td>
+        <td>Marge calculée à 33 % au lieu de 90 %</td>
+        <td><span class="badge badge-green">Compta rattachée à la période</span></td>
+      </tr>
+      <tr>
+        <td><strong>03</strong></td>
+        <td><strong>Pas de prévision = subir son stock</strong></td>
+        <td>Ruptures ou sur-stocks chroniques</td>
+        <td><span class="badge badge-green">BP + fichier prévision hebdo</span></td>
+      </tr>
+      <tr>
+        <td><strong>04</strong></td>
+        <td><strong>Ignorer les délais fournisseurs</strong></td>
+        <td>Commande tardive → rupture → perte de CA</td>
+        <td><span class="badge badge-green">Lead time dans le tableur</span></td>
+      </tr>
+      <tr>
+        <td><strong>05</strong></td>
+        <td><strong>Facture fournisseur oubliée pendant 3 mois</strong></td>
+        <td>Surprise cash catastrophique</td>
+        <td><span class="badge badge-green">Suivi compta hebdomadaire</span></td>
+      </tr>
+      <tr>
+        <td><strong>06</strong></td>
+        <td><strong>Ne pas auditer la conformité des réceptions</strong></td>
+        <td>Stocks théoriques vs réels = écart de marge</td>
+        <td><span class="badge badge-green">Contrôle qualité à la réception</span></td>
+      </tr>
+      <tr>
+        <td><strong>07</strong></td>
+        <td><strong>Pas de process de remise en stock retours</strong></td>
+        <td>Stock retourné = stock perdu</td>
+        <td><span class="badge badge-green">Entrepôt local + process clair</span></td>
+      </tr>
+      <tr>
+        <td><strong>08</strong></td>
+        <td><strong>Prix de vente fixé sans partir de la marge cible</strong></td>
+        <td>Vendre sans gagner d'argent</td>
+        <td><span class="badge badge-green">Partir du taux de marge voulu</span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- SECTION 9: PRIX DE VENTE -->
+<section class="fade-in">
+  <span class="section-label">09 — Fixer le Prix de Vente</span>
+  <h2>Partir du Taux<br>de Marge, pas du Prix</h2>
+  <p>La bonne démarche n'est pas de fixer un prix et voir si ça marche, mais de <strong>partir d'un taux de marge cible et en déduire le prix minimum acceptable</strong>.</p>
+
+  <div class="math-block fade-in">
+    <div class="math-row">
+      <span class="math-label">Marge cible (ecom)</span>
+      <span class="math-val accent">≥ 70 %</span>
+      <span class="math-note">Recommandation min. pour un bon business model</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Coûts max autorisés</span>
+      <span class="math-val">≤ 30 % du CA HT</span>
+      <span class="math-note">Achat + transport + packaging</span>
+    </div>
+    <div class="math-row">
+      <span class="math-label">Logique</span>
+      <span class="math-val" style="font-size:14px;line-height:1.6;">Si coût total = 3 €/pièce et marge cible = 70 %<br>→ Prix min = 3 € ÷ 30 % = <strong style="color:var(--accent)">10 €</strong></span>
+    </div>
+  </div>
+
+  <div class="compare fade-in">
+    <div class="compare-bad">
+      <div class="compare-title">❌ Logique Commerciale seule</div>
+      <p>"Je veux être le moins cher pour gagner des parts de marché."</p>
+      <p style="margin-top:12px;">Résultat : tu fais du chiffre d'affaires sans faire de marge. Tu scales tes pertes.</p>
+    </div>
+    <div class="compare-good">
+      <div class="compare-title">✅ Logique Financière + Commerciale</div>
+      <p>Le CFO dit : "À ce prix, on perd de l'argent." Le commercial dit : "On peut vendre à +2 €." Confrontation saine → décision éclairée.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 10: CHECKLIST -->
+<section class="fade-in">
+  <span class="section-label">10 — Checklist Fondateur</span>
+  <h2>Ce que tu dois<br>mettre en place</h2>
+  <p>Avant de scaler, vérifie que ces éléments sont en place dans ta boîte.</p>
+
+  <ul class="checklist fade-in">
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Variation de stock intégrée dans ton P&L</strong> — Ta marge brute doit refléter uniquement ce que tu as vendu.</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Fichier de prévision de stock hebdomadaire</strong> — Par SKU, avec stock départ, prévisions ventes, et réappro planifiée.</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Budget de trésorerie mensuel</strong> — Anticiper tes décaissements (acomptes, soldes) vs encaissements (ventes).</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Lead time fournisseur documenté</strong> — Pour chaque référence, connaître le délai de production + transport.</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Seuils de réappro définis</strong> — À quel niveau de stock dois-tu relancer une commande ?</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Suivi des réceptions vs commandes</strong> — Vérifier que tu reçois bien ce que tu as commandé (quantité et qualité).</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Process de gestion des retours</strong> — Entrepôt, contrôle qualité, remise en stock ou destruction.</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Taux de marge par SKU</strong> — Pas juste global : par produit, par couleur, par marché si multisite.</div>
+    </li>
+    <li>
+      <div class="check-icon">✓</div>
+      <div class="check-text"><strong>Séparation cash / comptabilité</strong> — Ne jamais confondre "j'ai de l'argent sur le compte" avec "je suis rentable".</div>
+    </li>
+  </ul>
+
+  <div class="quote" style="margin-top:48px;">
+    "Quand tu anticipes le cash d'une boîte, c'est fini. Tu peux jamais tomber."
+    <cite>— COO, Brand Système</cite>
+  </div>
+</section>
+
+<footer>
+  Guide basé sur les enseignements de <strong>Brand Système / Fort Advisory</strong><br><br>
+  <span style="font-size:10px;letter-spacing:2px;">STOCK · MARGE · CASH · PRÉVISION · ROTATION · ANTI-FAILLITE</span>
+</footer>
+
+<script>
+  // Fade-in on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+  // Calculator
+  function calcMargin() {
+    const pa = parseFloat(document.getElementById('prixAchat').value) || 0;
+    const pv = parseFloat(document.getElementById('prixVente').value) || 0;
+    const qa = parseFloat(document.getElementById('qteAchat').value) || 0;
+    const qv = parseFloat(document.getElementById('qteVente').value) || 0;
+
+    const ca = pv * qv;
+    const achats = pa * qa;
+    const stockRestant = qa - qv;
+    const variationStock = stockRestant * pa;
+    const margeBrute = ca - achats + variationStock;
+    const tauxMarge = ca > 0 ? (margeBrute / ca * 100) : 0;
+
+    document.getElementById('res-ca').textContent = ca.toFixed(0) + ' €';
+    document.getElementById('res-var').textContent = '+' + variationStock.toFixed(0) + ' €';
+
+    const tauxEl = document.getElementById('res-taux');
+    tauxEl.textContent = tauxMarge.toFixed(1) + ' %';
+
+    const alertEl = document.getElementById('calc-alert');
+
+    if (tauxMarge >= 70) {
+      tauxEl.className = 'result-val positive';
+      alertEl.className = 'alert-box alert-good';
+      alertEl.textContent = '✓ Excellente marge — tu es au-dessus du seuil recommandé de 70 %.';
+    } else if (tauxMarge >= 50) {
+      tauxEl.className = 'result-val neutral';
+      alertEl.className = 'alert-box alert-warn';
+      alertEl.textContent = '⚠ Marge correcte mais insuffisante pour un e-commerce performant. Vise 70 %+.';
+    } else {
+      tauxEl.className = 'result-val negative';
+      alertEl.className = 'alert-box alert-bad';
+      alertEl.textContent = '✗ Marge trop faible — revoir le prix de vente ou les coûts d\'achat.';
+    }
+  }
+
+  ['prixAchat','prixVente','qteAchat','qteVente'].forEach(id => {
+    document.getElementById(id).addEventListener('input', calcMargin);
+  });
+
+  calcMargin();
+</script>
+</body>
+</html>
